@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hackathon — Travel Satisfaction ML Dashboard</title>
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --card: #21253a;
+      --border: #2e3350;
+      --accent: #6c63ff;
+      --accent2: #00d4aa;
+      --accent3: #ff6b6b;
+      --accent4: #ffa94d;
+      --text: #e8eaf6;
+      --muted: #8892b0;
+      --success: #00d4aa;
+      --warning: #ffa94d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #1a1d27 0%, #12152a 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 28px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .header-left h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, #6c63ff, #00d4aa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header-left p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    .badge-purple { background: rgba(108,99,255,.2); color: #a89cff; border: 1px solid rgba(108,99,255,.4); }
+    .badge-green  { background: rgba(0,212,170,.15); color: #00d4aa; border: 1px solid rgba(0,212,170,.35); }
+
+    /* ── Layout ── */
+    .main { padding: 28px 40px; max-width: 1600px; margin: 0 auto; }
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin: 32px 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ── KPI Cards ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 8px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: transform .2s;
+    }
+    .kpi-card:hover { transform: translateY(-3px); }
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--accent-bar, var(--accent));
+    }
+    .kpi-icon { font-size: 1.6rem; margin-bottom: 10px; }
+    .kpi-value { font-size: 1.9rem; font-weight: 800; color: var(--text); }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi-sub { font-size: 0.72rem; color: var(--accent2); margin-top: 6px; font-weight: 500; }
+
+    /* ── Chart Cards ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+    .grid-full { display: grid; grid-template-columns: 1fr; gap: 20px; }
+    @media (max-width: 900px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .main { padding: 20px; }
+      .header { padding: 20px; }
+    }
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 20px 10px;
+      overflow: hidden;
+    }
+    .chart-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+    .chart-subtitle {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .chart-container { width: 100%; }
+
+    /* ── Pipeline ── */
+    .pipeline {
+      display: flex;
+      gap: 0;
+      align-items: stretch;
+      margin: 12px 0;
+      overflow-x: auto;
+    }
+    .pipe-step {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      flex: 1;
+      min-width: 160px;
+      position: relative;
+    }
+    .pipe-step::after {
+      content: '→';
+      position: absolute;
+      right: -14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 1.2rem;
+      z-index: 1;
+    }
+    .pipe-step:last-child::after { display: none; }
+    .pipe-num { font-size: 0.65rem; color: var(--accent); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+    .pipe-name { font-size: 0.9rem; font-weight: 700; margin: 4px 0; }
+    .pipe-desc { font-size: 0.72rem; color: var(--muted); line-height: 1.4; }
+
+    /* ── Feature Tags ── */
+    .tag-group { margin-bottom: 16px; }
+    .tag-group-title { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .tag-blue { background: rgba(108,99,255,.18); color: #a89cff; }
+    .tag-green { background: rgba(0,212,170,.15); color: #00d4aa; }
+    .tag-orange { background: rgba(255,169,77,.15); color: #ffa94d; }
+
+    /* ── Winner Banner ── */
+    .winner-banner {
+      background: linear-gradient(135deg, rgba(0,212,170,.12), rgba(108,99,255,.12));
+      border: 1px solid rgba(0,212,170,.35);
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .winner-icon { font-size: 2.5rem; }
+    .winner-text h3 { font-size: 1.1rem; font-weight: 700; color: var(--accent2); }
+    .winner-text p { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .winner-metrics { display: flex; gap: 24px; margin-left: auto; flex-wrap: wrap; }
+    .wm-item { text-align: center; }
+    .wm-val { font-size: 1.5rem; font-weight: 800; color: var(--accent2); }
+    .wm-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
+
+    /* ── Footer ── */
+    .footer {
+      text-align: center;
+      padding: 28px 40px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      border-top: 1px solid var(--border);
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ━━━━━━━━ HEADER ━━━━━━━━ -->
+<div class="header">
+  <div class="header-left">
+    <h1>Travel Passenger Satisfaction — ML Dashboard</h1>
+    <p>Hackathon · Binary Classification · Predict whether a passenger is Satisfied or Not Satisfied</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <span class="badge badge-purple">XGBoost Winner</span>
+    <span class="badge badge-green">94.98% Val Accuracy</span>
+  </div>
+</div>
+
+<!-- ━━━━━━━━ MAIN ━━━━━━━━ -->
+<div class="main">
+
+  <!-- KPI ROW -->
+  <div class="section-title">Dataset Overview</div>
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--accent-bar:#6c63ff;">
+      <div class="kpi-icon">🗄️</div>
+      <div class="kpi-value">66,065</div>
+      <div class="kpi-label">Training Samples</div>
+      <div class="kpi-sub">70% split · stratified</div>
+    </div>
+    <div class="kpi-card" style="--accent-bar:#00d4aa;">
+      <div class="kpi-icon">🔬</div>
+      <div class="kpi-value">28,314</div>
+      <div class="kpi-label">Validation Samples</div>
+      <div class="kpi-sub">30% hold-out set</div>
+    </div>
+    <div class="kpi-card" style="--accent-bar:#ffa94d;">
+      <div class="kpi-icon">📐</div>
+      <div class="kpi-value">23</div>
+      <div class="kpi-label">Input Features</div>
+      <div class="kpi-sub">After one-hot encoding</div>
+    </div>
+    <div class="kpi-card" style="--accent-bar:#ff6b6b;">
+      <div class="kpi-icon">🎯</div>
+      <div class="kpi-value">2</div>
+      <div class="kpi-label">Target Classes</div>
+      <div class="kpi-sub">Satisfied / Not Satisfied</div>
+    </div>
+    <div class="kpi-card" style="--accent-bar:#00d4aa;">
+      <div class="kpi-icon">🤖</div>
+      <div class="kpi-value">4</div>
+      <div class="kpi-label">Models Evaluated</div>
+      <div class="kpi-sub">RF, XGB + tuned variants</div>
+    </div>
+    <div class="kpi-card" style="--accent-bar:#6c63ff;">
+      <div class="kpi-icon">📋</div>
+      <div class="kpi-value">14</div>
+      <div class="kpi-label">Survey Features</div>
+      <div class="kpi-sub">Rated 1–6 (Poor→Excellent)</div>
+    </div>
+  </div>
+
+  <!-- PIPELINE -->
+  <div class="section-title">Data Science Pipeline</div>
+  <div class="pipeline">
+    <div class="pipe-step">
+      <div class="pipe-num">Step 01</div>
+      <div class="pipe-name">Data Ingestion</div>
+      <div class="pipe-desc">Merge Travel + Survey CSVs on ID. Separate train/test sets.</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-num">Step 02</div>
+      <div class="pipe-name">Imputation</div>
+      <div class="pipe-desc">Median fill for numeric cols. Mode fill for categorical & survey cols.</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-num">Step 03</div>
+      <div class="pipe-name">Encoding</div>
+      <div class="pipe-desc">Map survey ratings to 1–6. One-hot encode 5 categorical columns.</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-num">Step 04</div>
+      <div class="pipe-name">Scaling</div>
+      <div class="pipe-desc">StandardScaler applied to numeric features.</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-num">Step 05</div>
+      <div class="pipe-name">Modelling</div>
+      <div class="pipe-desc">RF & XGBoost baseline + GridSearchCV tuning.</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-num">Step 06</div>
+      <div class="pipe-name">Evaluation</div>
+      <div class="pipe-desc">Accuracy, Recall, Precision, F1 + Confusion Matrices.</div>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-num">Step 07</div>
+      <div class="pipe-name">Prediction</div>
+      <div class="pipe-desc">Best model (XGBoost) generates test predictions → CSV export.</div>
+    </div>
+  </div>
+
+  <!-- FEATURE OVERVIEW -->
+  <div class="section-title">Feature Engineering</div>
+  <div class="grid-2">
+    <div class="chart-card">
+      <div class="chart-title">Feature Categories</div>
+      <div class="chart-subtitle">Three distinct groups processed separately</div>
+      <div class="chart-container" id="featurePie"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">All Feature Groups</div>
+      <div class="chart-subtitle">Complete feature breakdown by type</div>
+      <br>
+      <div class="tag-group">
+        <div class="tag-group-title">🔢 Numeric (4) — Median imputed · StandardScaled</div>
+        <div class="tags">
+          <span class="tag tag-blue">Age</span>
+          <span class="tag tag-blue">Travel Distance</span>
+          <span class="tag tag-blue">Departure Delay (mins)</span>
+          <span class="tag tag-blue">Arrival Delay (mins)</span>
+        </div>
+      </div>
+      <div class="tag-group">
+        <div class="tag-group-title">🏷️ Categorical (5) — Mode imputed · One-hot encoded</div>
+        <div class="tags">
+          <span class="tag tag-orange">Gender</span>
+          <span class="tag tag-orange">Customer Type</span>
+          <span class="tag tag-orange">Type of Travel</span>
+          <span class="tag tag-orange">Travel Class</span>
+          <span class="tag tag-orange">Seat Class</span>
+        </div>
+      </div>
+      <div class="tag-group">
+        <div class="tag-group-title">⭐ Survey (14) — Mapped 1=Extremely Poor → 6=Excellent</div>
+        <div class="tags">
+          <span class="tag tag-green">Seat Comfort</span>
+          <span class="tag tag-green">Arrival Time Convenient</span>
+          <span class="tag tag-green">Catering</span>
+          <span class="tag tag-green">Platform Location</span>
+          <span class="tag tag-green">Onboard Wifi</span>
+          <span class="tag tag-green">Onboard Entertainment</span>
+          <span class="tag tag-green">Online Support</span>
+          <span class="tag tag-green">Ease of Online Booking</span>
+          <span class="tag tag-green">Onboard Service</span>
+          <span class="tag tag-green">Legroom</span>
+          <span class="tag tag-green">Baggage Handling</span>
+          <span class="tag tag-green">CheckIn Service</span>
+          <span class="tag tag-green">Cleanliness</span>
+          <span class="tag tag-green">Online Boarding</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODEL PERFORMANCE — TRAINING -->
+  <div class="section-title">Model Performance — Training Set</div>
+  <div class="grid-2">
+    <div class="chart-card">
+      <div class="chart-title">Training Accuracy Comparison</div>
+      <div class="chart-subtitle">All 4 models · training data (66,065 samples)</div>
+      <div class="chart-container" id="trainAccBar"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">All Metrics — Training</div>
+      <div class="chart-subtitle">Accuracy · Recall · Precision · F1</div>
+      <div class="chart-container" id="trainMetricsGroup"></div>
+    </div>
+  </div>
+
+  <!-- MODEL PERFORMANCE — VALIDATION -->
+  <div class="section-title">Model Performance — Validation Set</div>
+  <div class="grid-2">
+    <div class="chart-card">
+      <div class="chart-title">Validation Accuracy Comparison</div>
+      <div class="chart-subtitle">All 4 models · hold-out set (28,314 samples)</div>
+      <div class="chart-container" id="valAccBar"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">All Metrics — Validation</div>
+      <div class="chart-subtitle">Accuracy · Recall · Precision · F1</div>
+      <div class="chart-container" id="valMetricsGroup"></div>
+    </div>
+  </div>
+
+  <!-- TRAIN vs VAL OVERFITTING -->
+  <div class="section-title">Train vs Validation — Overfitting Analysis</div>
+  <div class="grid-2">
+    <div class="chart-card">
+      <div class="chart-title">Accuracy: Train vs Validation</div>
+      <div class="chart-subtitle">Gap reveals degree of overfitting per model</div>
+      <div class="chart-container" id="overfit"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Radar — Best Models (Baseline XGB vs Tuned RF)</div>
+      <div class="chart-subtitle">Multi-metric comparison on validation set</div>
+      <div class="chart-container" id="radar"></div>
+    </div>
+  </div>
+
+  <!-- METRIC DEEP DIVE -->
+  <div class="section-title">Metric Deep Dive — Validation Set</div>
+  <div class="grid-3">
+    <div class="chart-card">
+      <div class="chart-title">Recall</div>
+      <div class="chart-subtitle">True positive rate (sensitivity)</div>
+      <div class="chart-container" id="recallBar"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Precision</div>
+      <div class="chart-subtitle">Positive predictive value</div>
+      <div class="chart-container" id="precBar"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">F1 Score</div>
+      <div class="chart-subtitle">Harmonic mean of Recall & Precision</div>
+      <div class="chart-container" id="f1Bar"></div>
+    </div>
+  </div>
+
+  <!-- SURVEY RATING SCALE -->
+  <div class="section-title">Survey Rating System</div>
+  <div class="grid-full">
+    <div class="chart-card">
+      <div class="chart-title">Rating Scale Mapping (14 Survey Features)</div>
+      <div class="chart-subtitle">Ordinal encoding applied before model training</div>
+      <div class="chart-container" id="ratingScale"></div>
+    </div>
+  </div>
+
+  <!-- WINNER BANNER -->
+  <div class="section-title">Final Model Selection</div>
+  <div class="winner-banner">
+    <div class="winner-icon">🏆</div>
+    <div class="winner-text">
+      <h3>Best Model: XGBoost Classifier (Baseline)</h3>
+      <p>Selected for test predictions · eval_metric=logloss · random_state=1 · Predictions exported to test_predictions.csv</p>
+    </div>
+    <div class="winner-metrics">
+      <div class="wm-item">
+        <div class="wm-val">94.98%</div>
+        <div class="wm-label">Val Accuracy</div>
+      </div>
+      <div class="wm-item">
+        <div class="wm-val">95.15%</div>
+        <div class="wm-label">Val Recall</div>
+      </div>
+      <div class="wm-item">
+        <div class="wm-val">95.65%</div>
+        <div class="wm-label">Val Precision</div>
+      </div>
+      <div class="wm-item">
+        <div class="wm-val">95.40%</div>
+        <div class="wm-label">Val F1</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODEL COMPARISON HEATMAP -->
+  <div class="section-title">Model Comparison Heatmap</div>
+  <div class="grid-full">
+    <div class="chart-card">
+      <div class="chart-title">All Models × All Metrics (Validation Set)</div>
+      <div class="chart-subtitle">Darker = better performance</div>
+      <div class="chart-container" id="heatmap"></div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<div class="footer">
+  Hackathon — Travel Passenger Satisfaction Predictor &nbsp;|&nbsp; Models: Random Forest · XGBoost · Tuned RF · Tuned XGB &nbsp;|&nbsp; Dashboard auto-generated from notebook
+</div>
+
+<!-- ━━━━━━━━ PLOTLY CHARTS ━━━━━━━━ -->
+<script>
+const MODELS = ['Random Forest', 'XGBoost', 'Tuned RF', 'Tuned XGB'];
+const COLORS  = ['#6c63ff', '#00d4aa', '#ffa94d', '#ff6b6b'];
+
+const trainData = {
+  accuracy:  [1.0000, 0.9682, 0.9664, 0.8239],
+  recall:    [1.0000, 0.9670, 0.9649, 0.9930],
+  precision: [1.0000, 0.9746, 0.9733, 0.7591],
+  f1:        [1.0000, 0.9708, 0.9691, 0.8604],
+};
+const valData = {
+  accuracy:  [0.9475, 0.9498, 0.9452, 0.8185],
+  recall:    [0.9482, 0.9515, 0.9475, 0.9930],
+  precision: [0.9553, 0.9565, 0.9520, 0.7534],
+  f1:        [0.9518, 0.9540, 0.9498, 0.8568],
+};
+
+const layout = (extra={}) => ({
+  paper_bgcolor: 'rgba(0,0,0,0)',
+  plot_bgcolor:  'rgba(0,0,0,0)',
+  font: { color: '#8892b0', size: 11, family: 'Segoe UI, system-ui, sans-serif' },
+  margin: { t: 10, r: 20, b: 60, l: 60 },
+  xaxis: { gridcolor: '#2e3350', zerolinecolor: '#2e3350' },
+  yaxis: { gridcolor: '#2e3350', zerolinecolor: '#2e3350' },
+  showlegend: false,
+  ...extra,
+});
+
+const cfg = { displayModeBar: false, responsive: true };
+
+// ── Feature Pie ──
+Plotly.newPlot('featurePie', [{
+  type: 'pie',
+  labels: ['Survey Features (14)', 'Categorical Features (5)', 'Numeric Features (4)'],
+  values: [14, 5, 4],
+  hole: 0.55,
+  marker: { colors: ['#00d4aa', '#ffa94d', '#6c63ff'] },
+  textinfo: 'label+percent',
+  textfont: { color: '#e8eaf6', size: 11 },
+  hovertemplate: '<b>%{label}</b><br>Count: %{value}<extra></extra>',
+}], {
+  ...layout({ showlegend: false }),
+  margin: { t: 10, r: 10, b: 10, l: 10 },
+  annotations: [{ text: '<b>23</b><br>Features', x: 0.5, y: 0.5, showarrow: false, font: { size: 15, color: '#e8eaf6' } }],
+  height: 280,
+}, cfg);
+
+// ── Training Accuracy Bar ──
+Plotly.newPlot('trainAccBar', [{
+  type: 'bar',
+  x: MODELS,
+  y: trainData.accuracy.map(v => v * 100),
+  marker: { color: COLORS, opacity: 0.85, line: { color: COLORS, width: 1 } },
+  text: trainData.accuracy.map(v => `${(v*100).toFixed(1)}%`),
+  textposition: 'outside',
+  textfont: { color: '#e8eaf6', size: 11 },
+  hovertemplate: '<b>%{x}</b><br>Accuracy: %{y:.2f}%<extra></extra>',
+}], {
+  ...layout({ yaxis: { title: 'Accuracy (%)', range: [70, 105], gridcolor: '#2e3350' } }),
+  height: 280,
+}, cfg);
+
+// ── Training Grouped Metrics ──
+const metrics  = ['Accuracy', 'Recall', 'Precision', 'F1'];
+const mColors  = ['#6c63ff', '#00d4aa', '#ffa94d', '#ff6b6b'];
+const trainGrouped = metrics.map((m, mi) => ({
+  type: 'bar', name: m,
+  x: MODELS,
+  y: trainData[m.toLowerCase()].map(v => v * 100),
+  marker: { color: mColors[mi] },
+  hovertemplate: `<b>${m}</b>: %{y:.2f}%<extra></extra>`,
+}));
+Plotly.newPlot('trainMetricsGroup', trainGrouped, {
+  ...layout({ barmode: 'group', showlegend: true,
+    legend: { orientation: 'h', y: -0.25, font: { color: '#8892b0', size: 10 } },
+    yaxis: { title: 'Score (%)', range: [65, 105], gridcolor: '#2e3350' } }),
+  height: 280,
+}, cfg);
+
+// ── Validation Accuracy Bar ──
+Plotly.newPlot('valAccBar', [{
+  type: 'bar',
+  x: MODELS,
+  y: valData.accuracy.map(v => v * 100),
+  marker: { color: COLORS, opacity: 0.85 },
+  text: valData.accuracy.map(v => `${(v*100).toFixed(2)}%`),
+  textposition: 'outside',
+  textfont: { color: '#e8eaf6', size: 11 },
+  hovertemplate: '<b>%{x}</b><br>Val Accuracy: %{y:.2f}%<extra></extra>',
+}], {
+  ...layout({ yaxis: { title: 'Accuracy (%)', range: [70, 105], gridcolor: '#2e3350' } }),
+  height: 280,
+}, cfg);
+
+// ── Validation Grouped Metrics ──
+const valGrouped = metrics.map((m, mi) => ({
+  type: 'bar', name: m,
+  x: MODELS,
+  y: valData[m.toLowerCase()].map(v => v * 100),
+  marker: { color: mColors[mi] },
+  hovertemplate: `<b>${m}</b>: %{y:.2f}%<extra></extra>`,
+}));
+Plotly.newPlot('valMetricsGroup', valGrouped, {
+  ...layout({ barmode: 'group', showlegend: true,
+    legend: { orientation: 'h', y: -0.25, font: { color: '#8892b0', size: 10 } },
+    yaxis: { title: 'Score (%)', range: [65, 105], gridcolor: '#2e3350' } }),
+  height: 280,
+}, cfg);
+
+// ── Overfitting Analysis ──
+Plotly.newPlot('overfit', [
+  { type: 'bar', name: 'Train', x: MODELS, y: trainData.accuracy.map(v=>v*100),
+    marker: { color: '#6c63ff', opacity: 0.8 },
+    hovertemplate: '<b>Train</b>: %{y:.2f}%<extra></extra>' },
+  { type: 'bar', name: 'Validation', x: MODELS, y: valData.accuracy.map(v=>v*100),
+    marker: { color: '#00d4aa', opacity: 0.8 },
+    hovertemplate: '<b>Validation</b>: %{y:.2f}%<extra></extra>' },
+], {
+  ...layout({ barmode: 'group', showlegend: true,
+    legend: { orientation: 'h', y: -0.25, font: { color: '#8892b0', size: 10 } },
+    yaxis: { title: 'Accuracy (%)', range: [70, 105], gridcolor: '#2e3350' } }),
+  height: 280,
+}, cfg);
+
+// ── Radar ──
+const radarMetrics = ['Accuracy', 'Recall', 'Precision', 'F1', 'Accuracy'];
+Plotly.newPlot('radar', [
+  { type: 'scatterpolar', fill: 'toself', name: 'XGBoost',
+    r: [valData.accuracy[1], valData.recall[1], valData.precision[1], valData.f1[1], valData.accuracy[1]].map(v=>v*100),
+    theta: radarMetrics,
+    line: { color: '#00d4aa' }, fillcolor: 'rgba(0,212,170,.15)',
+    hovertemplate: '<b>XGBoost</b><br>%{theta}: %{r:.2f}%<extra></extra>' },
+  { type: 'scatterpolar', fill: 'toself', name: 'Tuned RF',
+    r: [valData.accuracy[2], valData.recall[2], valData.precision[2], valData.f1[2], valData.accuracy[2]].map(v=>v*100),
+    theta: radarMetrics,
+    line: { color: '#ffa94d' }, fillcolor: 'rgba(255,169,77,.12)',
+    hovertemplate: '<b>Tuned RF</b><br>%{theta}: %{r:.2f}%<extra></extra>' },
+], {
+  polar: {
+    bgcolor: 'rgba(0,0,0,0)',
+    radialaxis: { visible: true, range: [80, 100], gridcolor: '#2e3350', color: '#8892b0' },
+    angularaxis: { gridcolor: '#2e3350', color: '#8892b0' },
+  },
+  paper_bgcolor: 'rgba(0,0,0,0)',
+  font: { color: '#8892b0', size: 10 },
+  showlegend: true,
+  legend: { orientation: 'h', y: -0.15, font: { color: '#8892b0', size: 10 } },
+  margin: { t: 10, r: 30, b: 40, l: 30 },
+  height: 280,
+}, cfg);
+
+// ── Recall Bar ──
+Plotly.newPlot('recallBar', [{
+  type: 'bar', x: MODELS, y: valData.recall.map(v=>v*100),
+  marker: { color: COLORS }, text: valData.recall.map(v=>`${(v*100).toFixed(1)}%`),
+  textposition: 'outside', textfont: { color: '#e8eaf6', size: 10 },
+  hovertemplate: '<b>%{x}</b><br>Recall: %{y:.2f}%<extra></extra>',
+}], { ...layout({ yaxis: { title: 'Recall (%)', range: [70, 110], gridcolor: '#2e3350' } }), height: 240 }, cfg);
+
+// ── Precision Bar ──
+Plotly.newPlot('precBar', [{
+  type: 'bar', x: MODELS, y: valData.precision.map(v=>v*100),
+  marker: { color: COLORS }, text: valData.precision.map(v=>`${(v*100).toFixed(1)}%`),
+  textposition: 'outside', textfont: { color: '#e8eaf6', size: 10 },
+  hovertemplate: '<b>%{x}</b><br>Precision: %{y:.2f}%<extra></extra>',
+}], { ...layout({ yaxis: { title: 'Precision (%)', range: [60, 110], gridcolor: '#2e3350' } }), height: 240 }, cfg);
+
+// ── F1 Bar ──
+Plotly.newPlot('f1Bar', [{
+  type: 'bar', x: MODELS, y: valData.f1.map(v=>v*100),
+  marker: { color: COLORS }, text: valData.f1.map(v=>`${(v*100).toFixed(1)}%`),
+  textposition: 'outside', textfont: { color: '#e8eaf6', size: 10 },
+  hovertemplate: '<b>%{x}</b><br>F1: %{y:.2f}%<extra></extra>',
+}], { ...layout({ yaxis: { title: 'F1 (%)', range: [70, 110], gridcolor: '#2e3350' } }), height: 240 }, cfg);
+
+// ── Survey Rating Scale ──
+const labels = ['Extremely Poor', 'Poor', 'Needs Improvement', 'Acceptable', 'Good', 'Excellent'];
+const vals   = [1, 2, 3, 4, 5, 6];
+const ratingColors = ['#ff4757','#ff6b81','#ffa502','#eccc68','#7bed9f','#2ed573'];
+Plotly.newPlot('ratingScale', [{
+  type: 'bar', x: labels, y: vals,
+  marker: { color: ratingColors },
+  text: vals.map(String), textposition: 'inside',
+  textfont: { color: '#fff', size: 14, weight: 700 },
+  hovertemplate: '<b>%{x}</b><br>Encoded Value: %{y}<extra></extra>',
+}], {
+  ...layout({ yaxis: { title: 'Encoded Value', range: [0, 7], gridcolor: '#2e3350', dtick: 1 },
+    xaxis: { gridcolor: 'transparent' } }),
+  height: 200,
+  margin: { t: 10, r: 20, b: 80, l: 60 },
+}, cfg);
+
+// ── Heatmap ──
+const hmMetrics = ['Accuracy', 'Recall', 'Precision', 'F1'];
+const z = hmMetrics.map(m => valData[m.toLowerCase()].map(v => Math.round(v * 10000) / 100));
+const textZ = z.map(row => row.map(v => `${v.toFixed(2)}%`));
+Plotly.newPlot('heatmap', [{
+  type: 'heatmap',
+  z: z,
+  x: MODELS,
+  y: hmMetrics,
+  text: textZ,
+  texttemplate: '%{text}',
+  textfont: { size: 13, color: '#fff' },
+  colorscale: [
+    [0,   '#1a1d27'],
+    [0.3, '#2e4a6e'],
+    [0.6, '#1b7a5a'],
+    [1,   '#00d4aa'],
+  ],
+  showscale: true,
+  colorbar: { title: 'Score (%)', titlefont: { color: '#8892b0' }, tickfont: { color: '#8892b0' }, bgcolor: 'rgba(0,0,0,0)', bordercolor: '#2e3350' },
+  hovertemplate: '<b>%{y}</b> — %{x}<br>Score: %{text}<extra></extra>',
+}], {
+  ...layout({
+    xaxis: { title: '', gridcolor: 'transparent' },
+    yaxis: { title: '', gridcolor: 'transparent', autorange: 'reversed' },
+    margin: { t: 10, r: 80, b: 60, l: 100 },
+  }),
+  height: 280,
+}, cfg);
+</script>
+</body>
+</html>
